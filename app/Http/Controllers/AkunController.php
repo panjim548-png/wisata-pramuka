@@ -37,6 +37,12 @@ final class AkunController
             return;
         }
 
+        if ($account['role'] === 'pengelola') {
+            $dashboard = \App\Models\PengelolaPenginapan::dashboard((int) $_SESSION['auth_id']);
+            \render('akun/dashboard', array_merge($dashboard, ['account' => $account]));
+            return;
+        }
+
         \render('akun/dashboard', ['account' => $account]);
     }
 }

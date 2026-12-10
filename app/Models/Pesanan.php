@@ -333,6 +333,8 @@ final class Pesanan
             "SELECT p.*, pl.nama AS nama_pelanggan, pl.email, pl.no_telepon,
                     pb.id_pembayaran, pb.nama_bank, pb.status AS status_pembayaran,
                     pb.bukti_pembayaran,
+                    COALESCE(guide_assignment.activity_count, 0) AS jumlah_aktivitas,
+                    guide_assignment.assigned_guide_id,
                     (SELECT GROUP_CONCAT(CONCAT(lw.nama_layanan,
                         IF(dl.tujuan_pulau IS NOT NULL AND dl.tujuan_pulau <> '', CONCAT(' ke ', dl.tujuan_pulau), ''),
                         IF(pw.nama IS NOT NULL, CONCAT(' · Pemandu: ', pw.nama), '')) SEPARATOR ', ')
@@ -345,9 +347,42 @@ final class Pesanan
              LEFT JOIN pembayaran pb ON pb.id_pembayaran = (
                  SELECT MAX(p2.id_pembayaran) FROM pembayaran p2 WHERE p2.id_pesanan = p.id_pesanan
              )
+             LEFT JOIN (
+                 SELECT id_pesanan, COUNT(*) AS activity_count,
+                        CASE
+                            WHEN COUNT(*) = COUNT(id_pemandu) AND COUNT(DISTINCT id_pemandu) = 1
+                            THEN MIN(id_pemandu)
+                            ELSE NULL
+                        END AS assigned_guide_id
+                 FROM detail_layanan
+                 GROUP BY id_pesanan
+             ) guide_assignment ON guide_assignment.id_pesanan = p.id_pesanan
              WHERE {$paymentCondition}
              ORDER BY p.tanggal_mulai DESC"
         )->fetchAll();
+    }
+
+    public static function assignGuide(int $orderId, int $guideId): bool
+    {
+        $pdo = \db();
+        $guideStatement = $pdo->prepare(
+            "SELECT id_pemandu FROM pemandu_wisata WHERE id_pemandu = ? AND status = 'aktif'"
+        );
+        $guideStatement->execute([$guideId]);
+        if (!$guideStatement->fetch()) {
+            throw new \DomainException('Pemandu yang dipilih tidak aktif atau tidak tersedia.');
+        }
+
+        $activityStatement = $pdo->prepare('SELECT COUNT(*) FROM detail_layanan WHERE id_pesanan = ?');
+        $activityStatement->execute([$orderId]);
+        if ((int) $activityStatement->fetchColumn() === 0) {
+            return false;
+        }
+
+        $assignmentStatement = $pdo->prepare('UPDATE detail_layanan SET id_pemandu = ? WHERE id_pesanan = ?');
+        $assignmentStatement->execute([$guideId, $orderId]);
+
+        return true;
     }
 
     public static function forCustomer(int $customerId): array

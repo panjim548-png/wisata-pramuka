@@ -5,11 +5,17 @@ define('ROOT_PATH', dirname(__DIR__));
 require_once ROOT_PATH . '/vendor/autoload.php';
 \Dotenv\Dotenv::createImmutable(ROOT_PATH)->safeLoad();
 
+session_name('WISATAPRUKASESSID');
 session_set_cookie_params([
+    'lifetime' => 0,
+    'path' => '/',
+    'domain' => '',
     'httponly' => true,
     'secure' => isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
     'samesite' => 'Lax',
 ]);
+ini_set('session.use_strict_mode', '1');
+ini_set('session.use_only_cookies', '1');
 session_start();
 
 $scriptPath = str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? ''));

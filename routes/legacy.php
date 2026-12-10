@@ -62,6 +62,10 @@ try {
         (new AdminController())->createAccount();
     } elseif ($path === '/admin/permohonan-akun' && in_array($method, ['GET', 'POST'], true)) {
         (new AdminController())->accountApplications();
+    } elseif ($path === '/admin/pesanan/pemandu' && $method === 'POST') {
+        (new AdminController())->assignGuide();
+    } elseif ($path === '/admin/penginapan/pengelola' && $method === 'POST') {
+        (new AdminController())->assignPropertyManager();
     } elseif ($path === '/admin/pesanan/status' && $method === 'POST') {
         (new AdminController())->updateOrder();
     } else {

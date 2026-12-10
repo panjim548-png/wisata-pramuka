@@ -9,8 +9,8 @@ Persyaratan: PHP 8.2+, Composer, ekstensi `pdo_mysql`, dan MySQL/MariaDB.
 1. Jalankan `composer install` dari folder proyek.
 2. Salin `.env.example` menjadi `.env`, lalu sesuaikan `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, dan `DB_PASSWORD` dengan MySQL lokal.
 3. Buat kunci aplikasi dengan `php artisan key:generate`.
-4. Jika database belum tersedia, impor migrasi `001` sampai `007` secara berurutan melalui phpMyAdmin.
-5. Jika database lama sudah memiliki tabel dari migrasi `001`, impor migrasi `002` untuk akun pengelola, `003` untuk rekening bank dan pembayaran transfer, `004` untuk jadwal makan per tanggal, `005` untuk tanggal pilihan ikan dan paket panggang, `006` untuk permohonan role pengelola dan pemandu, lalu `007` untuk jasa fotografer.
+4. Jika database belum tersedia, impor migrasi `001` sampai `008` secara berurutan melalui phpMyAdmin.
+5. Jika database lama sudah memiliki tabel dari migrasi `001`, impor migrasi `002` untuk akun pengelola, `003` untuk rekening bank dan pembayaran transfer, `004` untuk jadwal makan per tanggal, `005` untuk tanggal pilihan ikan dan paket panggang, `006` untuk permohonan role pengelola dan pemandu, `007` untuk jasa fotografer, lalu `008` untuk mengaitkan penginapan ke akun pengelola.
 6. Jalankan `php artisan serve`, lalu buka `http://127.0.0.1:8000`.
 
 Di Windows PowerShell, salin konfigurasi awal dengan `Copy-Item .env.example .env`. Laragon Apache juga dapat digunakan melalui `http://localhost/wisata-pramuka/` dengan `mod_rewrite` aktif.

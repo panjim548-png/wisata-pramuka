@@ -8,6 +8,39 @@
     <form method="post" action="<?= e(url('/logout')) ?>" class="inline-form"><?= legacy_csrf_field() ?><button class="button outline">Keluar</button></form>
   </div>
 </section>
+<section class="admin-table-wrap">
+  <div class="table-title"><h2>Pengaitan pengelola penginapan</h2><span><?= count($managedProperties) ?> penginapan</span></div>
+  <?php if (!$managedProperties): ?>
+    <div class="empty-state"><h2>Belum ada data penginapan.</h2></div>
+  <?php else: ?>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Penginapan</th><th>Kapasitas</th><th>Status</th><th>Akun pengelola</th></tr></thead>
+      <tbody>
+      <?php foreach ($managedProperties as $property): ?>
+        <tr>
+          <td><b><?= e($property['nama_penginapan']) ?></b><small><?= e(ucfirst($property['jenis'])) ?></small></td>
+          <td><?= (int) $property['kapasitas'] ?> orang</td>
+          <td><span class="status"><?= e(ucfirst($property['status'])) ?></span></td>
+          <td>
+            <form method="post" action="<?= e(url('/admin/penginapan/pengelola')) ?>" class="property-manager-form"><?= legacy_csrf_field() ?><input type="hidden" name="id_penginapan" value="<?= (int) $property['id_penginapan'] ?>">
+              <select name="id_pengelola" aria-label="Pengelola untuk <?= e($property['nama_penginapan']) ?>">
+                <option value="">Tidak ditugaskan</option>
+                <?php if (!empty($property['id_pengelola']) && $property['status_pengelola'] !== 'aktif'): ?>
+                  <option value="<?= (int) $property['id_pengelola'] ?>" selected disabled><?= e($property['nama_pengelola']) ?> (nonaktif)</option>
+                <?php endif; ?>
+                <?php foreach ($propertyManagers as $manager): ?>
+                  <option value="<?= (int) $manager['id_pengelola'] ?>" <?= (int) ($property['id_pengelola'] ?? 0) === (int) $manager['id_pengelola'] ? 'selected' : '' ?>><?= e($manager['nama']) ?></option>
+                <?php endforeach; ?>
+              </select>
+              <button class="button tiny">Simpan tautan</button>
+            </form>
+          </td>
+        </tr>
+      <?php endforeach; ?>
+      </tbody>
+    </table></div>
+  <?php endif; ?>
+</section>
 <?php foreach ([
   ['title' => 'Pesanan lunas', 'orders' => $paidOrders, 'empty' => 'Belum ada pesanan lunas.'],
   ['title' => 'Menunggu pelunasan / verifikasi', 'orders' => $pendingOrders, 'empty' => 'Tidak ada pesanan yang menunggu pembayaran atau verifikasi.'],
@@ -18,7 +51,7 @@
       <div class="empty-state"><h2><?= e($section['empty']) ?></h2></div>
     <?php else: ?>
       <div class="table-scroll"><table>
-        <thead><tr><th>Kode pesanan</th><th>Pelanggan</th><th>Perjalanan</th><th>Total</th><th>Status</th><th>Pembayaran</th><th>Aksi</th></tr></thead>
+        <thead><tr><th>Kode pesanan</th><th>Pelanggan</th><th>Perjalanan</th><th>Total</th><th>Status</th><th>Pembayaran</th><th>Aksi / rundown</th></tr></thead>
         <tbody>
         <?php foreach ($section['orders'] as $order): ?>
           <tr>
@@ -41,6 +74,24 @@
             <td>
               <?php $editableStatuses = ['menunggu', 'dibayar', 'dibatalkan']; $statusIsEditable = in_array($order['status'], $editableStatuses, true); ?>
               <form method="post" action="<?= e(url('/admin/pesanan/status')) ?>" class="status-form"><?= legacy_csrf_field() ?><input type="hidden" name="id_pesanan" value="<?= (int) $order['id_pesanan'] ?>"><select name="status" required><?php if (!$statusIsEditable): ?><option value="" selected disabled>Pilih status</option><?php endif; ?><?php foreach ($editableStatuses as $status): ?><option value="<?= $status ?>" <?= $order['status'] === $status ? 'selected' : '' ?>><?= ucfirst($status) ?></option><?php endforeach; ?></select><button class="button tiny">Simpan</button></form>
+              <?php if ((int) $order['jumlah_aktivitas'] > 0): ?>
+                <?php if ($guides): ?>
+                  <form method="post" action="<?= e(url('/admin/pesanan/pemandu')) ?>" class="guide-assignment-form"><?= legacy_csrf_field() ?><input type="hidden" name="id_pesanan" value="<?= (int) $order['id_pesanan'] ?>">
+                    <select name="id_pemandu" required aria-label="Pilih pemandu untuk rundown <?= e($order['kode_pesanan']) ?>">
+                      <option value="">Pilih pemandu</option>
+                      <?php foreach ($guides as $guide): ?>
+                        <option value="<?= (int) $guide['id_pemandu'] ?>" <?= (int) ($order['assigned_guide_id'] ?? 0) === (int) $guide['id_pemandu'] ? 'selected' : '' ?>><?= e($guide['nama']) ?></option>
+                      <?php endforeach; ?>
+                    </select>
+                    <button class="button tiny">Bagikan rundown</button>
+                  </form>
+                  <small>Pemandu terpilih dapat melihat jadwal dari dashboard-nya.</small>
+                <?php else: ?>
+                  <small>Aktifkan akun pemandu wisata terlebih dahulu untuk membagikan rundown.</small>
+                <?php endif; ?>
+              <?php else: ?>
+                <small>Belum ada aktivitas wisata di pesanan ini.</small>
+              <?php endif; ?>
             </td>
           </tr>
         <?php endforeach; ?>

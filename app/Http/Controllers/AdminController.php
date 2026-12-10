@@ -5,7 +5,10 @@ namespace App\Http\Controllers;
 
 use App\Models\Admin;
 use App\Models\Akun;
+use App\Models\PengelolaPenginapan;
+use App\Models\Penginapan;
 use App\Models\Pesanan;
+use App\Models\PemanduWisata;
 use App\Models\PermohonanAkun;
 use PDOException;
 
@@ -24,6 +27,9 @@ final class AdminController
         \render('admin/index', [
             'paidOrders' => Pesanan::forAdmin(true),
             'pendingOrders' => Pesanan::forAdmin(false),
+            'guides' => PemanduWisata::active(),
+            'managedProperties' => Penginapan::forAdmin(),
+            'propertyManagers' => PengelolaPenginapan::active(),
         ]);
     }
 
@@ -87,6 +93,68 @@ final class AdminController
         }
         Pesanan::updateStatus((int) ($_POST['id_pesanan'] ?? 0), $status);
         \flash('success', 'Status pesanan diperbarui.');
+        \legacy_redirect('/admin');
+    }
+
+    public function assignGuide(): void
+    {
+        if (!\is_admin()) {
+            \legacy_redirect('/admin/login');
+        }
+        \verify_csrf();
+
+        $orderId = filter_var($_POST['id_pesanan'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $guideId = filter_var($_POST['id_pemandu'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        if (!$orderId || !$guideId) {
+            \flash('error', 'Pilih pesanan dan pemandu wisata yang valid.');
+            \legacy_redirect('/admin');
+        }
+
+        try {
+            if (!Pesanan::assignGuide($orderId, $guideId)) {
+                \flash('error', 'Pesanan ini belum memiliki aktivitas wisata untuk dibagikan.');
+                \legacy_redirect('/admin');
+            }
+        } catch (\DomainException $exception) {
+            \flash('error', $exception->getMessage());
+            \legacy_redirect('/admin');
+        }
+
+        \flash('success', 'Rundown pesanan berhasil dibagikan kepada pemandu wisata.');
+        \legacy_redirect('/admin');
+    }
+
+    public function assignPropertyManager(): void
+    {
+        if (!\is_admin()) {
+            \legacy_redirect('/admin/login');
+        }
+        \verify_csrf();
+
+        $propertyId = filter_var($_POST['id_penginapan'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $managerInput = $_POST['id_pengelola'] ?? '';
+        $managerId = $managerInput === ''
+            ? null
+            : filter_var($managerInput, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+
+        if (!$propertyId || ($managerInput !== '' && !$managerId)) {
+            \flash('error', 'Pilih penginapan dan akun pengelola yang valid.');
+            \legacy_redirect('/admin');
+        }
+
+        try {
+            if (!Penginapan::assignManager($propertyId, $managerId)) {
+                \flash('error', 'Data penginapan tidak ditemukan.');
+                \legacy_redirect('/admin');
+            }
+        } catch (\DomainException $exception) {
+            \flash('error', $exception->getMessage());
+            \legacy_redirect('/admin');
+        }
+
+        \flash('success', $managerId === null
+            ? 'Pengelola berhasil dilepas dari data penginapan.'
+            : 'Penginapan berhasil ditautkan ke akun pengelola.');
         \legacy_redirect('/admin');
     }
 

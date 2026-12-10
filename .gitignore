@@ -10,3 +10,5 @@
 /storage/logs/*
 !/storage/logs/.gitignore
 /bootstrap/cache/*.php
+
+storage/app/payment-proofs/

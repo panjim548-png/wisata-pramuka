@@ -52,8 +52,8 @@ final class PenginapanController
     {
         $customer = \require_customer();
         \verify_csrf();
-        $start = trim((string) ($_POST['tanggal_masuk'] ?? ''));
-        $end = trim((string) ($_POST['tanggal_keluar'] ?? ''));
+        $start = trim((string) ($_POST['tanggal_mulai'] ?? ''));
+        $end = trim((string) ($_POST['tanggal_selesai'] ?? ''));
         $people = filter_var($_POST['jumlah_orang'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 100]]);
         $stays = $_POST['penginapan'] ?? [];
         $services = $_POST['layanan'] ?? [];
@@ -191,6 +191,13 @@ final class PenginapanController
             ];
         }
         $serviceRows = [];
+        $photographerServiceId = null;
+        foreach (LayananWisata::active() as $activeService) {
+            if ($activeService['nama_layanan'] === 'Jasa Fotografer') {
+                $photographerServiceId = (int) $activeService['id_layanan'];
+                break;
+            }
+        }
         foreach ($services as $row) {
             if (!is_array($row) || empty($row['pilih'])) {
                 continue;
@@ -203,28 +210,52 @@ final class PenginapanController
             }
             $destination = trim((string) ($row['tujuan'] ?? ''));
             $departure = trim((string) ($row['keberangkatan'] ?? ''));
-            $serviceDate = $row['tanggal'] ?? null;
+            $isPhotographer = $id === $photographerServiceId;
+            $submittedDates = $row['tanggal'] ?? null;
+            if ($isPhotographer) {
+                $serviceDates = is_array($submittedDates) ? array_values($submittedDates) : [];
+                if (count($serviceDates) !== $quantity) {
+                    \flash('error', 'Pilih tanggal yang berbeda untuk setiap hari penyewaan fotografer.');
+                    \legacy_redirect('/pesan');
+                }
+            } else {
+                $serviceDates = [$submittedDates];
+            }
+            $seenDates = [];
+            foreach ($serviceDates as $serviceDate) {
+                if (
+                    !is_string($serviceDate)
+                    || !$this->validDate($serviceDate)
+                    || $serviceDate < $start
+                    || $serviceDate > $end
+                    || ($isPhotographer && isset($seenDates[$serviceDate]))
+                ) {
+                    \flash('error', $isPhotographer
+                        ? 'Pilih tanggal yang berbeda untuk setiap hari penyewaan fotografer dalam rentang perjalanan.'
+                        : 'Tanggal aktivitas harus berada dalam rentang perjalanan.');
+                    \legacy_redirect('/pesan');
+                }
+                $seenDates[$serviceDate] = true;
+            }
             if (
-                !is_string($serviceDate)
-                || !$this->validDate($serviceDate)
-                || $serviceDate < $start
-                || $serviceDate > $end
-                || ($destination !== '' && !in_array($destination, LayananWisata::DESTINATIONS, true))
+                ($destination !== '' && !in_array($destination, LayananWisata::DESTINATIONS, true))
                 || ($departure !== '' && !in_array($departure, LayananWisata::DEPARTURE_TIMES, true))
                 || strlen($destination) > 150
             ) {
-                \flash('error', 'Tanggal aktivitas harus berada dalam rentang perjalanan. Periksa juga tujuan pulau dan jadwal keberangkatan.');
+                \flash('error', 'Periksa tujuan pulau dan jadwal keberangkatan.');
                 \legacy_redirect('/pesan');
             }
-            $serviceRows[] = [
-                'id' => $id,
-                'quantity' => $quantity,
-                'guide' => $guide ?: null,
-                'destination' => $destination,
-                'duration' => filter_var($row['durasi'] ?? null, FILTER_VALIDATE_INT) ?: null,
-                'departure' => $departure !== '' ? $departure : null,
-                'date' => $serviceDate,
-            ];
+            foreach ($serviceDates as $serviceDate) {
+                $serviceRows[] = [
+                    'id' => $id,
+                    'quantity' => $isPhotographer ? 1 : $quantity,
+                    'guide' => $guide ?: null,
+                    'destination' => $destination,
+                    'duration' => filter_var($row['durasi'] ?? null, FILTER_VALIDATE_INT) ?: null,
+                    'departure' => $departure !== '' ? $departure : null,
+                    'date' => $serviceDate,
+                ];
+            }
         }
         if (!$stayRows && !$serviceRows) {
             \flash('error', 'Pilih minimal satu item pesanan yang valid.');

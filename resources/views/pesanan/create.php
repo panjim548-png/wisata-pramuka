@@ -301,11 +301,11 @@ $activeBankIds = array_map('intval', array_column($paymentBanks, 'id_rekening'))
   </div>
   <?php if ($photographerService): $photographerId = (int) $photographerService['id_layanan']; ?>
   <div class="form-section photographer-booking-section"><div class="form-section-title"><span>04</span><div><h2>Jasa fotografer</h2><p>Pilih fotografer secara terpisah dari aktivitas wisata lainnya.</p></div></div>
-    <div class="service-choice-list"><article class="service-choice"><label class="service-select"><input type="checkbox" name="layanan[<?= $photographerId ?>][pilih]" value="1"><span class="service-index">01</span><span><strong><?= e($photographerService['nama_layanan']) ?></strong><small><?= e($photographerService['keterangan']) ?></small></span><b><?= money($photographerService['harga_min']) ?><small> / <?= e($unitLabels[$photographerId]) ?></small></b></label>
+    <div class="service-choice-list"><article class="service-choice photographer-choice" data-service-id="<?= $photographerId ?>"><label class="service-select"><input type="checkbox" name="layanan[<?= $photographerId ?>][pilih]" value="1"><span class="service-index">01</span><span><strong><?= e($photographerService['nama_layanan']) ?></strong><small><?= e($photographerService['keterangan']) ?></small></span><b><?= money($photographerService['harga_min']) ?><small> / <?= e($unitLabels[$photographerId]) ?></small></b></label>
       <input type="hidden" name="layanan[<?= $photographerId ?>][id]" value="<?= $photographerId ?>">
       <div class="service-extra photographer-extra">
         <label>Jumlah hari<input type="number" name="layanan[<?= $photographerId ?>][jumlah]" min="1" max="100" value="1"></label>
-        <label>Tanggal aktivitas<input class="service-date photographer-date" type="date" name="layanan[<?= $photographerId ?>][tanggal]"></label>
+        <div class="photographer-date-list" data-date-list="<?= $photographerId ?>"></div>
       </div>
     </article></div>
   </div>
@@ -317,10 +317,82 @@ $activeBankIds = array_map('intval', array_column($paymentBanks, 'id_rekening'))
 
     document.querySelectorAll('.service-choice').forEach((choice) => {
       const selected = choice.querySelector('.service-select input[type="checkbox"]');
+      if (choice.classList.contains('photographer-choice')) {
+        const serviceId = choice.dataset.serviceId;
+        const quantityInput = choice.querySelector('input[type="number"]');
+        const dateList = choice.querySelector('.photographer-date-list');
+        const updateDateValidity = () => {
+          const dateInputs = [...dateList.querySelectorAll('input[type="date"]:not(:disabled)')];
+          const selectedDates = dateInputs.map((input) => input.value).filter(Boolean);
+          const hasDuplicateDates = new Set(selectedDates).size !== selectedDates.length;
+          dateInputs.forEach((input) => {
+            input.setCustomValidity(hasDuplicateDates ? 'Pilih tanggal yang berbeda untuk setiap hari sewa.' : '');
+          });
+          return hasDuplicateDates;
+        };
+        const updatePhotographerDates = () => {
+          const previousDates = [...dateList.querySelectorAll('input[type="date"]')].map((input) => input.value);
+          const hasDateRange = startInput.value && endInput.value && endInput.value >= startInput.value;
+          const firstDay = hasDateRange ? Date.parse(startInput.value + 'T00:00:00Z') : NaN;
+          const lastDay = hasDateRange ? Date.parse(endInput.value + 'T00:00:00Z') : NaN;
+          const dateCount = hasDateRange
+            ? Math.round((lastDay - firstDay) / 86400000) + 1
+            : 0;
+          const dayLimit = Math.min(100, Math.max(1, dateCount));
+          quantityInput.max = String(dayLimit);
+          quantityInput.setCustomValidity(
+            selected.checked && hasDateRange && Number(quantityInput.value) > dateCount
+              ? `Jumlah hari fotografer maksimal ${dateCount} hari sesuai rentang perjalanan.`
+              : ''
+          );
+          dateList.replaceChildren();
+          dateList.hidden = !selected.checked;
+
+          const quantity = Math.min(100, Math.max(1, Number.parseInt(quantityInput.value, 10) || 1));
+          for (let index = 0; index < quantity; index++) {
+            const label = document.createElement('label');
+            label.textContent = `Tanggal kegiatan hari ke-${index + 1}`;
+            const dateInput = document.createElement('input');
+            dateInput.type = 'date';
+            dateInput.name = `layanan[${serviceId}][tanggal][]`;
+            dateInput.className = 'service-date photographer-date';
+            dateInput.disabled = !selected.checked || !hasDateRange;
+            dateInput.required = selected.checked && hasDateRange;
+            dateInput.min = hasDateRange ? startInput.value : '';
+            dateInput.max = hasDateRange ? endInput.value : '';
+            const previousDate = previousDates[index];
+            const suggestedDate = hasDateRange
+              ? new Date(firstDay + index * 86400000).toISOString().slice(0, 10)
+              : '';
+            dateInput.value = previousDate && previousDate >= dateInput.min && previousDate <= dateInput.max
+              ? previousDate
+              : suggestedDate <= dateInput.max ? suggestedDate : '';
+            label.append(dateInput);
+            dateList.append(label);
+          }
+          updateDateValidity();
+        };
+
+        quantityInput.addEventListener('input', updatePhotographerDates);
+        selected.addEventListener('change', updatePhotographerDates);
+        startInput.addEventListener('change', updatePhotographerDates);
+        endInput.addEventListener('change', updatePhotographerDates);
+        dateList.addEventListener('input', updateDateValidity);
+        dateList.addEventListener('change', updateDateValidity);
+        updatePhotographerDates();
+        document.getElementById('booking-form').addEventListener('submit', (event) => {
+          if (updateDateValidity()) {
+            event.preventDefault();
+            dateList.querySelector('input:invalid')?.reportValidity();
+          }
+        });
+        return;
+      }
+
       const dateInput = choice.querySelector('.service-date');
       const updateDate = () => {
         const hasDateRange = startInput.value && endInput.value && endInput.value >= startInput.value;
-        dateInput.disabled = !hasDateRange && !dateInput.classList.contains('photographer-date');
+        dateInput.disabled = !hasDateRange;
         dateInput.required = selected.checked && hasDateRange;
         dateInput.min = hasDateRange ? startInput.value : '';
         dateInput.max = hasDateRange ? endInput.value : '';

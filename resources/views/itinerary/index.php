@@ -34,51 +34,93 @@
     $servicesByDate = [];
     $unscheduledServices = [];
     foreach ($selectedOrder['services'] as $service) {
-        $serviceDate = (string) ($service['tanggal_layanan'] ?? '');
-        if ($serviceDate === '') {
-            $unscheduledServices[] = $service;
-        } else {
-            $servicesByDate[$serviceDate][] = $service;
-        }
+      if (in_array($service['nama_layanan'], ['Penyewaan Alat Renang', 'Jasa Fotografer'], true)) {
+        continue;
+      }
+      $service['quantity_label'] = $service['nama_layanan'] === 'Sepeda Listrik Seharian'
+        ? (int) $service['jumlah'] . ' sepeda listrik'
+        : ($service['nama_layanan'] === 'Jasa Fotografer'
+            ? (int) $service['jumlah'] . ' hari'
+            : 'Jumlah: ' . (int) $service['jumlah']);
+      $serviceDate = (string) ($service['tanggal_layanan'] ?? '');
+      if ($serviceDate === '') {
+        $unscheduledServices[] = $service;
+      } else {
+        $servicesByDate[$serviceDate][] = $service;
+      }
     }
     $mealSlots = [
-        'pagi' => ['time' => '07:00', 'label' => 'Sarapan'],
-        'siang' => ['time' => '12:30', 'label' => 'Makan siang'],
-        'malam' => ['time' => '19:00', 'label' => 'Makan malam'],
+      'pagi' => ['time' => '07:00', 'label' => 'Sarapan'],
+      'siang' => ['time' => '12:30', 'label' => 'Makan siang'],
+      'malam' => ['time' => '19:00', 'label' => 'Makan malam'],
     ];
     $mealItems = [];
     $addonItems = [];
-    $hasScheduledMeals = false;
+    $bbqItemsByDate = [];
     foreach ($selectedOrder['stays'] as $stay) {
-        $hasScheduledMeals = $hasScheduledMeals || (bool) $stay['jadwal_makan_dipilih'];
-        foreach ($stay['items'] as $item) {
-            if ($item['item_type'] !== 'menu') {
-                if ($item['item_date'] !== null) {
-                    $addonItems[] = [
-                        'time' => null,
-                        'name' => $item['item_name'],
-                        'date' => (string) $item['item_date'],
-                        'details' => ($item['item_type'] === 'ikan' ? 'Ikan' : 'Paket panggang')
-                            . ' · ' . $stay['nama_penginapan']
-                            . ' × ' . (int) $item['quantity'],
-                    ];
-                }
-                continue;
+      foreach ($stay['items'] as $item) {
+        $itemName = $item['item_name'] === 'Bronang' ? 'Baronang' : $item['item_name'];
+        if ($item['item_type'] !== 'menu') {
+          if ($item['item_date'] !== null) {
+            if ($item['item_type'] === 'ikan' || $item['item_type'] === 'panggang') {
+              $date = (string) $item['item_date'];
+              $eventKey = (int) $stay['id_detail'] . ':' . $date;
+              if (!isset($bbqItemsByDate[$eventKey])) {
+                $bbqItemsByDate[$eventKey] = [
+                  'date' => $date,
+                  'stay' => $stay['nama_penginapan'],
+                  'fish' => [],
+                  'grill' => [],
+                ];
+              }
+              if ($item['item_type'] === 'ikan') {
+                $bbqItemsByDate[$eventKey]['fish'][] = $itemName . ' × ' . (int) $item['quantity'];
+              } else {
+                $bbqItemsByDate[$eventKey]['grill'][] = $itemName;
+              }
+              continue;
             }
-            $menuName = strtolower((string) $item['item_name']);
-            $mealDate = $item['item_date'] ? (string) $item['item_date'] : null;
-            foreach ($mealSlots as $mealType => $slot) {
-                if (str_contains($menuName, $mealType) || ($mealType === 'pagi' && str_contains($menuName, 'sarapan'))) {
-                    $mealItems[] = [
-                        'time' => $slot['time'],
-                        'name' => $slot['label'],
-                        'date' => $mealDate,
-                        'details' => $item['item_name'] . ' · ' . $stay['nama_penginapan'] . ' × ' . (int) $item['quantity'],
-                    ];
-                    break;
-                }
-            }
+            $addonItems[] = [
+              'time' => null,
+              'name' => $itemName,
+              'date' => (string) $item['item_date'],
+              'details' => ($item['item_type'] === 'ikan' ? 'Ikan' : 'Paket panggang')
+                . ' · ' . $stay['nama_penginapan']
+                . ' × ' . (int) $item['quantity'],
+            ];
+          }
+          continue;
         }
+        $menuName = strtolower((string) $itemName);
+        $mealDate = $item['item_date'] ? (string) $item['item_date'] : null;
+        foreach ($mealSlots as $mealType => $slot) {
+          if (str_contains($menuName, $mealType) || ($mealType === 'pagi' && str_contains($menuName, 'sarapan'))) {
+            $mealItems[] = [
+              'time' => $slot['time'],
+              'name' => $slot['label'],
+              'date' => $mealDate,
+              'details' => $itemName . ' · ' . $stay['nama_penginapan'] . ' × ' . (int) $item['quantity'],
+            ];
+            break;
+          }
+        }
+      }
+    }
+    foreach ($bbqItemsByDate as $bbq) {
+      $details = [];
+      if ($bbq['fish']) {
+        $details[] = 'Ikan: ' . implode(', ', $bbq['fish']);
+      }
+      if ($bbq['grill']) {
+        $details[] = 'Paket panggang: ' . implode(', ', $bbq['grill']);
+      }
+      $details[] = $bbq['stay'];
+      $addonItems[] = [
+        'time' => '20:00',
+        'name' => 'BBQ Malam',
+        'date' => $bbq['date'],
+        'details' => implode(' · ', $details),
+      ];
     }
     $startDate = new DateTimeImmutable($order['tanggal_mulai']);
     $endDate = new DateTimeImmutable($order['tanggal_selesai']);
@@ -104,7 +146,7 @@
               <?php if ($stay['items']): ?>
                 <ul>
                   <?php foreach ($stay['items'] as $item): ?>
-                    <li><?= e($item['item_name']) ?><?= $item['item_type'] === 'menu' ? ' · Menu' : ($item['item_type'] === 'ikan' ? ' · Ikan' : ' · Paket panggang') ?> × <?= (int) $item['quantity'] ?><?= !empty($item['item_date']) ? ' · ' . date('d M Y', strtotime($item['item_date'])) : '' ?></li>
+                    <li><?= e($item['item_name'] === 'Bronang' ? 'Baronang' : $item['item_name']) ?><?= $item['item_type'] === 'menu' ? ' · Menu' : ($item['item_type'] === 'ikan' ? ' · Ikan' : ' · Paket panggang') ?> × <?= (int) $item['quantity'] ?><?= !empty($item['item_date']) ? ' · ' . date('d M Y', strtotime($item['item_date'])) : '' ?></li>
                   <?php endforeach; ?>
                 </ul>
               <?php else: ?>
@@ -123,69 +165,75 @@
           $dayKey = $day->format('Y-m-d');
           $dayEvents = [];
           foreach ($mealItems as $meal) {
-              if ($meal['date'] !== null && $meal['date'] !== $dayKey) {
-                  continue;
-              }
-              if ($meal['date'] === null && $dayKey === $endDate->format('Y-m-d') && $meal['time'] !== '07:00') {
-                  continue;
-              }
-              $dayEvents[] = $meal;
+            if ($meal['date'] !== null && $meal['date'] !== $dayKey) {
+              continue;
+            }
+            if ($dayKey === $endDate->format('Y-m-d') && $meal['time'] !== '07:00') {
+              continue;
+            }
+            $dayEvents[] = $meal;
           }
           foreach ($addonItems as $addon) {
-              if ($addon['date'] === $dayKey) {
-                  $dayEvents[] = $addon;
-              }
+            if ($addon['date'] === $dayKey) {
+              $dayEvents[] = $addon;
+            }
           }
           foreach ($servicesByDate[$dayKey] ?? [] as $service) {
-              $dayEvents[] = [
-                  'time' => $service['nama_layanan'] === 'Penyewaan Kapal' && $service['jam_layanan']
-                      ? date('H:i', strtotime($service['jam_layanan']))
-                      : null,
-                  'timeLabel' => $service['nama_layanan'] === 'Penyewaan Kapal' && $service['jam_layanan']
-                      ? 'Keberangkatan ' . date('H:i', strtotime($service['jam_layanan']))
-                      : null,
-                  'name' => $service['nama_layanan'],
-                  'details' => trim(
-                      ($service['tujuan_pulau'] ? $service['tujuan_pulau'] . ' · ' : '')
-                      . 'Jumlah: ' . (int) $service['jumlah']
-                      . ($service['durasi_jam'] ? ' · ' . (int) $service['durasi_jam'] . ' jam' : '')
-                      . ($service['nama_pemandu'] ? ' · Pemandu: ' . $service['nama_pemandu'] : '')
-                  ),
-              ];
+            $dayEvents[] = [
+              'time' => $service['nama_layanan'] === 'Penyewaan Kapal' && $service['jam_layanan']
+                ? date('H:i', strtotime($service['jam_layanan']))
+                : null,
+              'timeLabel' => $service['nama_layanan'] === 'Penyewaan Kapal' && $service['jam_layanan']
+                ? 'Keberangkatan ' . date('H:i', strtotime($service['jam_layanan']))
+                : 'Waktu belum ditentukan',
+              'name' => $service['nama_layanan'],
+              'details' => trim(
+                ($service['tujuan_pulau'] ? $service['tujuan_pulau'] . ' · ' : '')
+                  . $service['quantity_label']
+                  . ($service['durasi_jam'] ? ' · ' . (int) $service['durasi_jam'] . ' jam' : '')
+                  . ($service['nama_pemandu'] ? ' · Pemandu: ' . $service['nama_pemandu'] : '')
+              ),
+            ];
           }
           if ($dayKey === $endDate->format('Y-m-d') && $selectedOrder['stays']) {
-              $hasBreakfast = false;
-              foreach ($dayEvents as $event) {
-                  if ($event['name'] === 'Sarapan') {
-                      $hasBreakfast = true;
-                      break;
-                  }
+            $hasBreakfast = false;
+            foreach ($dayEvents as $event) {
+              if ($event['name'] === 'Sarapan') {
+                $hasBreakfast = true;
+                break;
               }
-              if (!$hasScheduledMeals && !$hasBreakfast) {
-                  $dayEvents[] = [
-                      'time' => '07:00',
-                      'name' => 'Sarapan',
-                      'details' => 'Sarapan sebelum check-out',
-                  ];
-              }
+            }
+            if (!$hasBreakfast) {
               $dayEvents[] = [
-                  'time' => '11:00',
-                  'name' => 'Check-out',
-                  'details' => 'Waktu check-out penginapan',
+                'time' => '07:00',
+                'name' => 'Sarapan',
+                'details' => 'Sarapan sebelum check-out',
               ];
+            }
+            $dayEvents[] = [
+              'time' => '11:30',
+              'name' => 'Check-out',
+              'details' => 'Waktu check-out penginapan',
+            ];
           }
-          usort($dayEvents, static fn (array $a, array $b): int => strcmp($a['time'] ?? '99:99', $b['time'] ?? '99:99'));
+          usort($dayEvents, static fn(array $a, array $b): int => strcmp($a['time'] ?? '99:99', $b['time'] ?? '99:99'));
           ?>
           <article class="itinerary-schedule-day">
             <h4>Hari <?= (int) $startDate->diff($day)->days + 1 ?> · <?= $weekdayNames[(int) $day->format('w')] ?>, <?= $day->format('d M Y') ?></h4>
             <?php if ($dayEvents): ?>
               <div class="schedule-table-wrap">
                 <table class="schedule-table itinerary-service-table">
-                  <thead><tr><th>Jadwal</th><th>Kegiatan</th><th>Rincian pesanan</th></tr></thead>
+                  <thead>
+                    <tr>
+                      <th>Jadwal</th>
+                      <th>Kegiatan</th>
+                      <th>Rincian pesanan</th>
+                    </tr>
+                  </thead>
                   <tbody>
                     <?php foreach ($dayEvents as $event): ?>
                       <tr>
-                        <td><?= e($event['timeLabel'] ?? ($event['time'] ?? 'Atur bersama pemandu')) ?></td>
+                        <td><?= e($event['timeLabel'] ?? ($event['time'] ?? 'Waktu belum ditentukan')) ?></td>
                         <td><strong><?= e($event['name']) ?></strong></td>
                         <td><?= e($event['details']) ?></td>
                       </tr>
@@ -203,7 +251,7 @@
             <h4>Aktivitas tanpa tanggal</h4>
             <ul>
               <?php foreach ($unscheduledServices as $service): ?>
-                <li><strong><?= e($service['nama_layanan']) ?></strong><?php if ($service['tujuan_pulau']): ?> · <?= e($service['tujuan_pulau']) ?><?php endif; ?> · Jumlah: <?= (int) $service['jumlah'] ?><?php if ($service['nama_pemandu']): ?> · Pemandu: <?= e($service['nama_pemandu']) ?><?php endif; ?></li>
+                <li><strong><?= e($service['nama_layanan']) ?></strong><?php if ($service['tujuan_pulau']): ?> · <?= e($service['tujuan_pulau']) ?><?php endif; ?> · <?= e($service['quantity_label']) ?><?php if ($service['nama_pemandu']): ?> · Pemandu: <?= e($service['nama_pemandu']) ?><?php endif; ?></li>
               <?php endforeach; ?>
             </ul>
             <p>Tanggal dan jam aktivitas ini belum ditentukan saat pesanan dibuat.</p>
