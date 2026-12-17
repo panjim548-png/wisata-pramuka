@@ -6,7 +6,7 @@
 <section class="admin-table-wrap">
   <div class="table-title"><h2>Permohonan menunggu</h2><span><?= count($applications) ?> permohonan</span></div>
   <?php if (!$applications): ?>
-    <div class="empty-state"><h2>Tidak ada permohonan baru</h2><p>Permohonan pengelola dan pemandu akan muncul di sini.</p></div>
+    <div class="empty-state"><h2>Tidak ada permohonan baru</h2><p>Permohonan pengelola, pemandu, dan catering akan muncul di sini.</p></div>
   <?php else: ?>
     <div class="table-scroll"><table>
       <thead><tr><th>Nama</th><th>Role</th><th>Kontak</th><th>Alamat</th><th>Tanggal daftar</th><th>Aksi</th></tr></thead>

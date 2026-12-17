@@ -17,9 +17,11 @@ final class Akun
                 SELECT 'pengelola', id_pengelola, nama, email, password, status FROM pengelola_penginapan WHERE email = ?
                 UNION ALL
                 SELECT 'pemandu', id_pemandu, nama, email, password, status FROM pemandu_wisata WHERE email = ?
+                UNION ALL
+                SELECT 'catering', id_pengelola_catering, nama, email, password, status FROM pengelola_catering WHERE email = ?
             ) AS accounts"
         );
-        $statement->execute([$email, $email, $email, $email]);
+        $statement->execute([$email, $email, $email, $email, $email]);
 
         return $statement->fetchAll();
     }
@@ -31,6 +33,7 @@ final class Akun
             'pelanggan' => Pelanggan::find($id),
             'pengelola' => PengelolaPenginapan::find($id),
             'pemandu' => PemanduWisata::find($id),
+            'catering' => PengelolaCatering::find($id),
             default => null,
         };
 

@@ -10,6 +10,7 @@ use App\Http\Controllers\PenginapanController;
 use App\Http\Controllers\PemanduWisataController;
 use App\Http\Controllers\PembayaranController;
 use App\Http\Controllers\PesananController;
+use App\Http\Controllers\CateringController;
 
 $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
 $base = BASE_URL;
@@ -60,6 +61,12 @@ try {
         (new AdminController())->dashboard();
     } elseif ($path === '/admin/akun-baru' && in_array($method, ['GET', 'POST'], true)) {
         (new AdminController())->createAccount();
+    } elseif ($path === '/catering/master' && in_array($method, ['GET', 'POST'], true)) {
+        (new CateringController())->index();
+    } elseif ($path === '/catering/update-status' && $method === 'POST') {
+        (new CateringController())->updateStatus();
+    } elseif ($path === '/catering/menu/update-status' && $method === 'POST') {
+        (new CateringController())->updateMenuStatus();
     } elseif ($path === '/admin/permohonan-akun' && in_array($method, ['GET', 'POST'], true)) {
         (new AdminController())->accountApplications();
     } elseif ($path === '/admin/pesanan/pemandu' && $method === 'POST') {

@@ -26,7 +26,7 @@ $error = flash('error');
       <?php if ($account['role'] === 'pelanggan'): ?>
         <a class="customer-orders <?= $view === 'pesanan/index' ? 'active' : '' ?>" href="<?= e(url('/pesanan')) ?>">Pesanan saya</a>
       <?php endif; ?>
-      <a class="customer-orders" href="<?= e(url(account_home($account['role']))) ?>">Dashboard <?= e(match ($account['role']) { 'admin' => 'admin', 'pelanggan' => 'pelanggan', 'pengelola' => 'pengelola', 'pemandu' => 'pemandu', default => 'akun' }) ?></a>
+      <a class="customer-orders" href="<?= e(url(account_home($account['role']))) ?>">Dashboard <?= e(match ($account['role']) { 'admin' => 'admin', 'pelanggan' => 'pelanggan', 'pengelola' => 'pengelola', 'pemandu' => 'pemandu', 'catering' => 'catering', default => 'akun' }) ?></a>
       <span class="nav-user">Halo, <?= e($account['nama']) ?></span>
       <form method="post" action="<?= e(url('/logout')) ?>" class="inline-form"><?= legacy_csrf_field() ?><button class="nav-button">Keluar</button></form>
     <?php else: ?>

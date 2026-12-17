@@ -28,7 +28,7 @@ final class PermohonanAkun
         string $phone,
         string $address
     ): void {
-        if (!in_array($role, ['pengelola', 'pemandu'], true)) {
+        if (!in_array($role, ['pengelola', 'pemandu', 'catering'], true)) {
             throw new \InvalidArgumentException('Role permohonan akun tidak valid.');
         }
 
@@ -98,9 +98,10 @@ final class PermohonanAkun
                     UNION ALL SELECT email FROM pelanggan WHERE email = ?
                     UNION ALL SELECT email FROM pengelola_penginapan WHERE email = ?
                     UNION ALL SELECT email FROM pemandu_wisata WHERE email = ?
+                    UNION ALL SELECT email FROM pengelola_catering WHERE email = ?
                 ) AS accounts LIMIT 1"
             );
-            $statement->execute(array_fill(0, 4, $application['email']));
+                $statement->execute(array_fill(0, 5, $application['email']));
             if ($statement->fetchColumn()) {
                 throw new \DomainException('Email permohonan sudah digunakan akun lain.');
             }
@@ -111,11 +112,17 @@ final class PermohonanAkun
                         (nama, email, password, no_telepon, alamat, status)
                      VALUES (?, ?, ?, ?, ?, 'aktif')"
                 );
-            } else {
+            } elseif ($application['role'] === 'pemandu') {
                 $statement = $pdo->prepare(
                     "INSERT INTO pemandu_wisata
                         (nama, email, password, no_telepon, status)
                      VALUES (?, ?, ?, ?, 'aktif')"
+                );
+            } else {
+                $statement = $pdo->prepare(
+                    "INSERT INTO pengelola_catering
+                        (nama, email, password, no_telepon, alamat, status)
+                     VALUES (?, ?, ?, ?, ?, 'aktif')"
                 );
             }
             $statement->execute([
@@ -123,7 +130,11 @@ final class PermohonanAkun
                 $application['email'],
                 $application['password'],
                 $application['no_telepon'],
-                ...($application['role'] === 'pengelola' ? [$application['alamat']] : []),
+                ...(
+                    $application['role'] === 'pengelola' || $application['role'] === 'catering'
+                        ? [$application['alamat']]
+                        : []
+                ),
             ]);
 
             $statement = $pdo->prepare(

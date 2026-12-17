@@ -18,6 +18,9 @@ final class AkunController
         if ($account['role'] === 'pelanggan') {
             \legacy_redirect('/pesanan');
         }
+        if ($account['role'] === 'catering') {
+            \legacy_redirect('/catering/master');
+        }
 
         if ($account['role'] === 'pemandu') {
             $assignments = \App\Models\PemanduWisata::assignedOrders((int) $_SESSION['auth_id']);

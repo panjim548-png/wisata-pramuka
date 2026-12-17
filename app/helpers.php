@@ -75,7 +75,8 @@ function sign_in_account(array $account): void
         $_SESSION['customer_id'],
         $_SESSION['admin_id'],
         $_SESSION['pengelola_id'],
-        $_SESSION['pemandu_id']
+        $_SESSION['pemandu_id'],
+        $_SESSION['catering_id']
     );
 
     $role = (string) $account['role'];
@@ -84,6 +85,7 @@ function sign_in_account(array $account): void
         'pelanggan' => $account['id_pelanggan'] ?? 0,
         'pengelola' => $account['id_pengelola'] ?? 0,
         'pemandu' => $account['id_pemandu'] ?? 0,
+        'catering' => $account['id_pengelola_catering'] ?? 0,
         default => 0,
     });
     $_SESSION['auth_role'] = $role;
@@ -94,6 +96,7 @@ function sign_in_account(array $account): void
         'pelanggan' => 'customer_id',
         'pengelola' => 'pengelola_id',
         'pemandu' => 'pemandu_id',
+        'catering' => 'catering_id',
         default => null,
     };
     if ($legacyKey !== null) {
@@ -107,6 +110,7 @@ function account_home(string $role): string
         'admin' => '/admin',
         'pelanggan' => '/pesanan',
         'pengelola', 'pemandu' => '/akun',
+        'catering' => '/catering/master',
         default => '/',
     };
 }
@@ -124,6 +128,11 @@ function require_customer(): array
 function is_admin(): bool
 {
     return ($_SESSION['auth_role'] ?? null) === 'admin' || isset($_SESSION['admin_id']);
+}
+
+function is_catering(): bool
+{
+    return ($_SESSION['auth_role'] ?? null) === 'catering' || isset($_SESSION['catering_id']);
 }
 
 function money(int|float|string $amount): string

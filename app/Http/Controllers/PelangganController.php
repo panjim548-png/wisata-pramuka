@@ -6,6 +6,7 @@ namespace App\Http\Controllers;
 use App\Models\Akun;
 use App\Models\Pelanggan;
 use App\Models\PermohonanAkun;
+use App\Models\PengelolaCatering;
 
 final class PelangganController
 {
@@ -25,7 +26,7 @@ final class PelangganController
         if (
             $name === '' || mb_strlen($name) > 100 || !$email || strlen((string) $email) > 100
             || strlen($password) < 8 || strlen($phone) > 20
-            || !in_array($role, ['pelanggan', 'pengelola', 'pemandu'], true)
+            || !in_array($role, ['pelanggan', 'pengelola', 'pemandu', 'catering'], true)
         ) {
             \flash('error', 'Periksa nama, email, nomor telepon, role, dan kata sandi minimal 8 karakter.');
             \legacy_redirect('/register');
@@ -88,6 +89,7 @@ final class PelangganController
             $_SESSION['admin_id'],
             $_SESSION['pengelola_id'],
             $_SESSION['pemandu_id'],
+            $_SESSION['catering_id'],
             $_SESSION['auth_role'],
             $_SESSION['auth_id']
         );
